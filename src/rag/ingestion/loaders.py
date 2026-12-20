@@ -112,6 +112,7 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
             sections.append(DocumentSection(content=body, section=current_section, page=None))
         buf.clear()
 
+    block_tags = {"p", "li", "pre", "blockquote", "tr"}
     for elem in root.descendants:
         name = getattr(elem, "name", None)
         if name in heading_tags:
@@ -119,9 +120,18 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
             heading_text = elem.get_text(" ", strip=True)
             if heading_text:
                 current_section = heading_text
-        elif name in {"p", "li", "pre", "blockquote", "tr"}:
+        elif name in block_tags:
             # Avoid duplicating nested block elements
-            if any(p.name in {"p", "li", "pre", "blockquote", "tr"} for p in elem.parents):
+            if any(p.name in block_tags for p in elem.parents):
+                continue
+            txt = elem.get_text(" ", strip=True)
+            if txt:
+                buf.append(txt)
+        elif name == "div":
+            # Include leaf <div> blocks that contain text directly without nested block/heading elements
+            if any(p.name in block_tags for p in elem.parents):
+                continue
+            if elem.find(block_tags | heading_tags | {"div"}):
                 continue
             txt = elem.get_text(" ", strip=True)
             if txt:
