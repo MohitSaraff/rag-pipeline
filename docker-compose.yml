@@ -54,6 +54,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
       OTEL_ENABLED: "true"
       OTEL_SERVICE_NAME: rag-pipeline
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
