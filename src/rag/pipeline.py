@@ -165,7 +165,7 @@ class RAGPipeline:
             t0 = time.perf_counter()
             rw = await self.rewriter.rewrite(request.query)
             timings.rewrite_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-            span.set_attribute("rag.rewritten_query", rw.rewritten_query)
+            span.set_attribute("rag.rewritten_query_length", len(rw.rewritten_query))
             span.set_attribute("rag.injection_detected", rw.injection_detected)
 
         if rw.was_truncated:
