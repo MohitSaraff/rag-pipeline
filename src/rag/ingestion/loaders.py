@@ -4,6 +4,7 @@ import io
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 from bs4 import BeautifulSoup, Comment, NavigableString
 from pypdf import PdfReader
@@ -123,34 +124,40 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
 
     block_tags = {"p", "li", "pre", "blockquote", "tr"}
     boundary_tags = {"div", "section", "article", "aside", "br", "hr"}
-    handled_tags = block_tags | heading_tags
-    for elem in root.descendants:
-        if isinstance(elem, Comment):
-            continue
-        if isinstance(elem, NavigableString):
-            if any(p.name in handled_tags for p in elem.parents):
-                continue
-            txt = " ".join(str(elem).split())
+
+    def walk(node: Any) -> None:
+        nonlocal current_section
+        if isinstance(node, Comment):
+            return
+        if isinstance(node, NavigableString):
+            txt = " ".join(str(node).split())
             if txt:
                 inline_buf.append(txt)
-            continue
+            return
 
-        name = getattr(elem, "name", None)
+        name = getattr(node, "name", None)
         if name in heading_tags:
             flush()
-            heading_text = elem.get_text(" ", strip=True)
+            heading_text = node.get_text(" ", strip=True)
             if heading_text:
                 current_section = heading_text
-        elif name in block_tags:
-            # Avoid duplicating nested block elements
-            if any(p.name in block_tags for p in elem.parents):
-                continue
+            return
+        if name in block_tags:
             flush_inline()
-            txt = elem.get_text(" ", strip=True)
+            txt = node.get_text(" ", strip=True)
             if txt:
                 buf.append(txt)
-        elif name in boundary_tags:
+            return
+        if name in boundary_tags:
             flush_inline()
+            for child in node.children:
+                walk(child)
+            flush_inline()
+            return
+        for child in getattr(node, "children", ()):
+            walk(child)
+
+    walk(root)
 
     flush()
     if not sections:
