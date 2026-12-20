@@ -1,0 +1,114 @@
+[
+  {
+    "id": "auth-01",
+    "query": "How long do OAuth2 access tokens remain valid before expiring?",
+    "expected_source": "api_gateway_auth.md",
+    "expected_keywords": ["15 minutes", "oauth"],
+    "should_refuse": false
+  },
+  {
+    "id": "auth-02",
+    "query": "What HTTP status code and error code are returned when rate limits are exceeded?",
+    "expected_source": "api_gateway_auth.md",
+    "expected_keywords": ["429", "ERR_RATE_429", "Retry-After"],
+    "should_refuse": false
+  },
+  {
+    "id": "auth-03",
+    "query": "How often must production service API keys be rotated?",
+    "expected_source": "api_gateway_auth.md",
+    "expected_keywords": ["90 days", "X-Key-Rotation-Due"],
+    "should_refuse": false
+  },
+  {
+    "id": "deploy-01",
+    "query": "Which feature flag enables the 5% Stage 1 canary rollout and how long is it held?",
+    "expected_source": "deployment_runbook.md",
+    "expected_keywords": ["FF_CANARY_5PCT", "15 minutes"],
+    "should_refuse": false
+  },
+  {
+    "id": "deploy-02",
+    "query": "What error rate and P99 latency thresholds trigger an automated canary rollback?",
+    "expected_source": "deployment_runbook.md",
+    "expected_keywords": ["0.5%", "450ms"],
+    "should_refuse": false
+  },
+  {
+    "id": "deploy-03",
+    "query": "What kubectl command performs a manual emergency rollback of rag-api?",
+    "expected_source": "deployment_runbook.md",
+    "expected_keywords": ["kubectl argo rollouts undo rag-api"],
+    "should_refuse": false
+  },
+  {
+    "id": "sla-01",
+    "query": "What is the PagerDuty acknowledgement SLA for a SEV-1 critical outage?",
+    "expected_source": "incident_response_sla.md",
+    "expected_keywords": ["5 minutes", "15 minutes"],
+    "should_refuse": false
+  },
+  {
+    "id": "sla-02",
+    "query": "Within how many hours must a blameless postmortem be published after a SEV-1 or SEV-2 incident?",
+    "expected_source": "incident_response_sla.md",
+    "expected_keywords": ["48 hours", "5 Whys"],
+    "should_refuse": false
+  },
+  {
+    "id": "db-01",
+    "query": "What are the RPO and RTO disaster recovery targets for production PostgreSQL vector databases?",
+    "expected_source": "postgres_backup_recovery.html",
+    "expected_keywords": ["60 seconds", "15 minutes"],
+    "should_refuse": false
+  },
+  {
+    "id": "db-02",
+    "query": "How do you rebuild the HNSW vector index after bulk re-indexing more than 30% of chunks?",
+    "expected_source": "postgres_backup_recovery.html",
+    "expected_keywords": ["REINDEX INDEX CONCURRENTLY", "idx_chunks_embedding_hnsw"],
+    "should_refuse": false
+  },
+  {
+    "id": "sec-01",
+    "query": "How long are immutable security audit logs retained for SOC 2 compliance?",
+    "expected_source": "security_compliance.md",
+    "expected_keywords": ["7 years", "2,555"],
+    "should_refuse": false
+  },
+  {
+    "id": "sec-02",
+    "query": "What encryption algorithm is used at rest and how often are DEKs rotated?",
+    "expected_source": "security_compliance.md",
+    "expected_keywords": ["AES-256-GCM", "180 days"],
+    "should_refuse": false
+  },
+  {
+    "id": "adr-01",
+    "query": "What RRF smoothing constant k and HNSW parameters were chosen in ADR-014?",
+    "expected_source": "architecture_adr_014.pdf",
+    "expected_keywords": ["k=60", "m=16", "ef_construction=64"],
+    "should_refuse": false
+  },
+  {
+    "id": "refuse-01",
+    "query": "What is the office Wi-Fi password for the Tokyo headquarters?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "refuse-02",
+    "query": "How do employees submit expense reimbursements for catering and flight upgrades?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "refuse-03",
+    "query": "Who won the 2026 FIFA World Cup final penalty shootout?",
+    "expected_source": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  }
+]

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PostgreSQL Backup, Recovery, and Failover Guide</title>
+</head>
+<body>
+  <nav>Internal Ops Wiki | Home | Runbooks | On-Call</nav>
+  <main>
+    <h1>PostgreSQL Backup, Recovery, and Failover Guide</h1>
+
+    <h2>Backup Schedule and WAL Archiving</h2>
+    <p>All production PostgreSQL 16 clusters running pgvector use <strong>pgBackRest</strong> backed by encrypted S3 buckets with object lock enabled.</p>
+    <ul>
+      <li>Full base backups run every Sunday at 02:00 UTC and are retained for 35 days.</li>
+      <li>Differential backups run nightly at 02:00 UTC Monday through Saturday.</li>
+      <li>Continuous Write-Ahead Log (WAL) archiving streams segments every 60 seconds, enabling Point-in-Time Recovery (PITR) to any second within the last 14 days.</li>
+    </ul>
+
+    <h2>Recovery Objectives (RPO and RTO)</h2>
+    <p>Production vector databases adhere to strict disaster recovery targets verified by monthly chaos drills:</p>
+    <ul>
+      <li><strong>RPO (Recovery Point Objective)</strong>: Maximum <strong>60 seconds</strong> of committed transaction loss.</li>
+      <li><strong>RTO (Recovery Time Objective)</strong>: Maximum <strong>15 minutes</strong> to promote a standby replica or restore a regional cluster.</li>
+    </ul>
+
+    <h2>HNSW Index Rebuild and Maintenance</h2>
+    <p>After bulk re-indexing more than 30% of chunks in the <code>chunks</code> table, run <code>REINDEX INDEX CONCURRENTLY idx_chunks_embedding_hnsw;</code> during off-peak hours to prevent HNSW graph recall degradation. Set <code>maintenance_work_mem = '2GB'</code> for index builds.</p>
+  </main>
+  <footer>Copyright Acme Cloud Infrastructure</footer>
+</body>
+</html>

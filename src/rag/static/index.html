@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RAG Pipeline — Grounded Search & Citations</title>
+  <style>
+    :root {
+      --bg: #f8f9fb;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--muted);
+    }
+    .pill.ok { background: #dcfce7; color: var(--ok); }
+    .pill.warn { background: #fef3c7; color: var(--warn); }
+    .pill.err { background: #fee2e2; color: var(--err); }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    select, button, input[type="text"] {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    select { width: 100%; padding: 7px 10px; background: var(--surface); }
+    .upload-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .upload-box:hover { border-color: var(--accent); color: var(--accent); }
+    .doc-list { display: flex; flex-direction: column; gap: 6px; }
+    .doc-item {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      background: #f8fafc;
+    }
+    .doc-item strong { display: block; color: var(--text); font-weight: 600; }
+    .doc-item span { color: var(--muted); font-size: 11px; }
+    main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .msg {
+      max-width: 820px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--text);
+      color: #fff;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+    .cite-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 0 5px;
+      border-radius: 4px;
+      margin: 0 1px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .citations {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 8px;
+    }
+    .cite-card {
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .cite-card.highlight { border-color: var(--accent); background: var(--accent-soft); }
+    .cite-meta { font-weight: 600; color: var(--text); margin-bottom: 3px; }
+    .cite-snippet { color: var(--muted); }
+    .telemetry {
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    form {
+      display: flex;
+      gap: 10px;
+      padding: 16px 32px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    form input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      outline: none;
+    }
+    form input[type="text"]:focus { border-color: var(--accent); }
+    form button {
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    form button:disabled { opacity: 0.5; cursor: not-allowed; }
+    @media (max-width: 768px) {
+      body { grid-template-columns: 1fr; }
+      aside { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>RAG Pipeline</h1>
+      <div class="sub">Hybrid Search · RRF · Rerank · Citations</div>
+    </div>
+    <div>
+      <span id="health-pill" class="pill">Checking health…</span>
+    </div>
+    <div>
+      <div class="section-title">Retrieval Mode</div>
+      <select id="mode">
+        <option value="hybrid" selected>Hybrid (Dense + BM25 + RRF)</option>
+        <option value="dense">Dense Vector Only</option>
+        <option value="sparse">BM25 / Keyword Only</option>
+      </select>
+    </div>
+    <div>
+      <div class="section-title">Ingest Document</div>
+      <label class="upload-box">
+        Click to upload PDF, MD, HTML, or TXT
+        <input id="file-input" type="file" accept=".pdf,.md,.markdown,.html,.htm,.txt" hidden />
+      </label>
+      <div id="upload-status" class="sub" style="margin-top:6px;"></div>
+    </div>
+    <div style="flex:1;">
+      <div class="section-title">Indexed Documents (<span id="doc-count">0</span>)</div>
+      <div id="doc-list" class="doc-list"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="messages">
+      <div class="msg assistant">
+        Ask a question about the indexed documents. Answers stream over SSE with verified inline citations
+        <span class="cite-badge">[1]</span> and per-stage latency/cost telemetry.
+      </div>
+    </div>
+    <form id="query-form">
+      <input id="query-input" type="text" placeholder="e.g. What is the P99 latency SLA and error code for rate limits?" autocomplete="off" required />
+      <button id="send-btn" type="submit">Ask</button>
+    </form>
+  </main>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const formEl = document.getElementById("query-form");
+    const inputEl = document.getElementById("query-input");
+    const sendBtn = document.getElementById("send-btn");
+    const modeEl = document.getElementById("mode");
+    const fileInput = document.getElementById("file-input");
+    const uploadStatus = document.getElementById("upload-status");
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function renderCitedText(text, msgId) {
+      return escapeHtml(text).replace(/\[(\d+)\]/g, (_, n) =>
+        `<a class="cite-badge" href="#${msgId}-cite-${n}" onclick="highlightCite('${msgId}-cite-${n}')">[${n}]</a>`
+      );
+    }
+
+    window.highlightCite = function(id) {
+      document.querySelectorAll(".cite-card.highlight").forEach(el => el.classList.remove("highlight"));
+      const target = document.getElementById(id);
+      if (target) {
+        target.classList.add("highlight");
+        target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+
+    async function refreshStatus() {
+      try {
+        const h = await fetch("/health").then(r => r.json());
+        const pill = document.getElementById("health-pill");
+        pill.textContent = `${h.status.toUpperCase()} · ${h.indexed_chunks} chunks (${h.storage_backend})`;
+        pill.className = "pill " + (h.status === "healthy" ? "ok" : "warn");
+      } catch {
+        const pill = document.getElementById("health-pill");
+        pill.textContent = "UNREACHABLE";
+        pill.className = "pill err";
+      }
+      try {
+        const docs = await fetch("/documents").then(r => r.json());
+        document.getElementById("doc-count").textContent = docs.length;
+        const list = document.getElementById("doc-list");
+        list.innerHTML = docs.map(d =>
+          `<div class="doc-item"><strong>${escapeHtml(d.title)}</strong><span>${escapeHtml(d.source)} · ${d.chunk_count} chunks</span></div>`
+        ).join("") || `<div class="sub">No documents indexed yet.</div>`;
+      } catch {}
+    }
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      uploadStatus.textContent = `Uploading ${file.name}…`;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/ingest", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        uploadStatus.textContent = `Indexed ${data.chunks_indexed} chunks in ${data.latency_ms}ms`;
+        refreshStatus();
+      } catch (err) {
+        uploadStatus.textContent = `Error: ${err.message}`;
+      }
+      fileInput.value = "";
+    });
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = inputEl.value.trim();
+      if (!q) return;
+      inputEl.value = "";
+      sendBtn.disabled = true;
+
+      const userDiv = document.createElement("div");
+      userDiv.className = "msg user";
+      userDiv.textContent = q;
+      messagesEl.appendChild(userDiv);
+
+      const msgId = "m" + Date.now();
+      const botDiv = document.createElement("div");
+      botDiv.className = "msg assistant";
+      botDiv.innerHTML = `<div class="answer">Searching…</div><div class="citations" style="display:none"></div><div class="telemetry"></div>`;
+      messagesEl.appendChild(botDiv);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      const answerEl = botDiv.querySelector(".answer");
+      const citesEl = botDiv.querySelector(".citations");
+      const teleEl = botDiv.querySelector(".telemetry");
+      let rawText = "";
+      let meta = {};
+
+      try {
+        const res = await fetch("/query/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, retrieval_mode: modeEl.value, stream: true }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || "Query failed");
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let eventName = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith("data:")) {
+              const data = JSON.parse(line.slice(5).trim());
+              if (eventName === "metadata") {
+                meta = data;
+                answerEl.textContent = "";
+              } else if (eventName === "token") {
+                rawText += data.text;
+                answerEl.innerHTML = renderCitedText(rawText, msgId);
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+              } else if (eventName === "citations" && data.citations.length) {
+                citesEl.style.display = "grid";
+                citesEl.innerHTML = data.citations.map(c =>
+                  `<div class="cite-card" id="${msgId}-cite-${c.index}">
+                    <div class="cite-meta">[${c.index}] ${escapeHtml(c.title)} — ${escapeHtml(c.section)} (${escapeHtml(c.source)}${c.page ? `, p.${c.page}` : ""}) · score ${c.score}</div>
+                    <div class="cite-snippet">${escapeHtml(c.snippet)}</div>
+                  </div>`
+                ).join("");
+              } else if (eventName === "done") {
+                const t = data.timings || {};
+                const u = data.usage || {};
+                const flags = [];
+                if (data.refused) flags.push(`<span class="pill warn">REFUSED: ${escapeHtml(data.refusal_reason || "low_confidence")}</span>`);
+                if (data.degraded) flags.push(`<span class="pill warn">DEGRADED</span>`);
+                teleEl.innerHTML = [
+                  ...flags,
+                  `<span>conf=${meta.confidence ?? 0}</span>`,
+                  `<span>total=${t.total_ms ?? 0}ms (ret=${((t.retrieve_dense_ms||0)+(t.retrieve_sparse_ms||0)).toFixed(1)}ms, rerank=${t.rerank_ms ?? 0}ms, gen=${t.generate_ms ?? 0}ms)</span>`,
+                  `<span>tokens=${u.total_tokens ?? 0} ($${(u.estimated_cost_usd ?? 0).toFixed(5)})</span>`,
+                  meta.trace_id ? `<span>trace=${meta.trace_id.slice(0, 12)}</span>` : "",
+                ].join("");
+              } else if (eventName === "error") {
+                answerEl.textContent = `Error: ${data.error}`;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        answerEl.textContent = `Error: ${err.message}`;
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    });
+
+    refreshStatus();
+  </script>
+</body>
+</html>
