@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment, NavigableString
 from pypdf import PdfReader
 
 from rag.models import DocumentSection, ParsedDocument
@@ -113,7 +113,18 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
         buf.clear()
 
     block_tags = {"p", "li", "pre", "blockquote", "tr"}
+    handled_tags = block_tags | heading_tags
     for elem in root.descendants:
+        if isinstance(elem, Comment):
+            continue
+        if isinstance(elem, NavigableString):
+            if any(p.name in handled_tags for p in elem.parents):
+                continue
+            txt = " ".join(str(elem).split())
+            if txt:
+                buf.append(txt)
+            continue
+
         name = getattr(elem, "name", None)
         if name in heading_tags:
             flush()
@@ -123,15 +134,6 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
         elif name in block_tags:
             # Avoid duplicating nested block elements
             if any(p.name in block_tags for p in elem.parents):
-                continue
-            txt = elem.get_text(" ", strip=True)
-            if txt:
-                buf.append(txt)
-        elif name == "div":
-            # Include leaf <div> blocks that contain text directly without nested block/heading elements
-            if any(p.name in block_tags for p in elem.parents):
-                continue
-            if elem.find(block_tags | heading_tags | {"div"}):
                 continue
             txt = elem.get_text(" ", strip=True)
             if txt:
