@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rag-pipeline"
+version = "0.1.0"
+description = "Production RAG pipeline with hybrid search (pgvector + tsvector RRF), cross-encoder reranking, citations, evals, OpenTelemetry observability, and guardrails."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "pydantic-settings>=2.5.0,<3.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "psycopg[binary,pool]>=3.2.0,<4.0.0",
+    "pgvector>=0.3.5,<1.0.0",
+    "pypdf>=5.0.0,<6.0.0",
+    "beautifulsoup4>=4.12.3,<5.0.0",
+    "numpy>=1.26.0,<3.0.0",
+    "prometheus-client>=0.21.0,<1.0.0",
+    "opentelemetry-api>=1.27.0,<2.0.0",
+    "opentelemetry-sdk>=1.27.0,<2.0.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.27.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+local-models = [
+    "fastembed>=0.3.6",
+]
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "pytest-asyncio>=0.24.0,<1.0.0",
+    "ruff>=0.6.0,<1.0.0",
+    "reportlab>=4.2.0,<5.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rag"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
