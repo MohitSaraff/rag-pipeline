@@ -15,17 +15,37 @@ class RateLimitDecision:
 
 
 class SlidingWindowRateLimiter:
-    """In-memory per-client sliding-window rate limiter."""
+    """In-memory per-client sliding-window rate limiter with idle bucket eviction."""
 
-    def __init__(self, max_requests: int = 60, window_seconds: int = 60) -> None:
+    def __init__(
+        self,
+        max_requests: int = 60,
+        window_seconds: int = 60,
+        max_clients: int = 10_000,
+    ) -> None:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self.max_clients = max_clients
         self._buckets: dict[str, deque[float]] = {}
+        self._last_sweep: float = 0.0
+
+    def _evict_expired(self, cutoff: float) -> None:
+        stale = [key for key, q in self._buckets.items() if not q or q[-1] <= cutoff]
+        for key in stale:
+            self._buckets.pop(key, None)
 
     def check(self, client_key: str, now: float | None = None) -> RateLimitDecision:
         ts = now if now is not None else time.monotonic()
         cutoff = ts - self.window_seconds
-        bucket = self._buckets.setdefault(client_key, deque())
+
+        if ts - self._last_sweep >= self.window_seconds or len(self._buckets) > self.max_clients:
+            self._evict_expired(cutoff)
+            self._last_sweep = ts
+
+        bucket = self._buckets.get(client_key)
+        if bucket is None:
+            bucket = deque()
+            self._buckets[client_key] = bucket
 
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()

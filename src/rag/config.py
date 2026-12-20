@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_requests: int = Field(default=60, ge=1)
     rate_limit_window_seconds: int = Field(default=60, ge=1)
+    trust_proxy_headers: bool = False
     graceful_degradation: bool = True
 
     # Observability

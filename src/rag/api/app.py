@@ -74,11 +74,12 @@ def create_app(
     def _enforce_rate_limit(request: Request, response: Response | None = None) -> None:
         if not cfg.rate_limit_enabled:
             return
-        client_key = (
-            request.headers.get("x-api-key")
-            or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-            or (request.client.host if request.client else "anonymous")
+        forwarded = (
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            if cfg.trust_proxy_headers
+            else ""
         )
+        client_key = forwarded or (request.client.host if request.client else "anonymous")
         decision = limiter.check(client_key)
         if not decision.allowed:
             RAG_RATE_LIMITED_TOTAL.inc()
@@ -147,7 +148,7 @@ def create_app(
         file: UploadFile = File(...),
     ) -> IngestResponse:
         _enforce_rate_limit(request, response)
-        raw = await file.read()
+        raw = await file.read(cfg.max_upload_bytes + 1)
         if not raw:
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
         if len(raw) > cfg.max_upload_bytes:
@@ -158,6 +159,8 @@ def create_app(
         filename = file.filename or "uploaded.txt"
         try:
             return await rag_pipeline.ingest_bytes(raw, source=filename)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except StorageError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -171,6 +174,11 @@ def create_app(
         response: Response,
     ) -> IngestResponse:
         _enforce_rate_limit(request, response)
+        if len(payload.content.encode("utf-8")) > cfg.max_upload_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Content exceeds MAX_UPLOAD_BYTES ({cfg.max_upload_bytes} bytes).",
+            )
         try:
             return await rag_pipeline.ingest_bytes(
                 payload.content,
@@ -179,6 +187,8 @@ def create_app(
                 title=payload.title,
                 metadata=payload.metadata,
             )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except StorageError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
