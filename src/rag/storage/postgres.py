@@ -145,11 +145,13 @@ class PostgresVectorStore(VectorStore):
                         )
                     await conn.commit()
                 self._pool = pool
-            except Exception as exc:
+            except BaseException as exc:
                 if pool is not None:
-                    await pool.close()
+                    await asyncio.shield(pool.close())
                 self._pool = None
-                raise StorageError(f"Failed to initialize PostgresVectorStore: {exc}") from exc
+                if isinstance(exc, Exception):
+                    raise StorageError(f"Failed to initialize PostgresVectorStore: {exc}") from exc
+                raise
 
     async def close(self) -> None:
         if self._pool is not None:
