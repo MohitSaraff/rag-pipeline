@@ -96,11 +96,16 @@ class RAGPipeline:
                 chunk_overlap=self.settings.chunk_overlap,
                 min_chunk_chars=self.settings.min_chunk_chars,
             )
-            if chunks:
-                texts = [f"{c.title} — {c.section}\n{c.content}" for c in chunks]
-                embeddings = await self.embedder.embed_documents(texts)
-                for chunk, vec in zip(chunks, embeddings, strict=False):
-                    chunk.embedding = vec
+            if not chunks:
+                raise ValueError(
+                    f"Document '{doc.source}' produced 0 indexable chunks "
+                    f"(min_chunk_chars={self.settings.min_chunk_chars})."
+                )
+
+            texts = [f"{c.title} — {c.section}\n{c.content}" for c in chunks]
+            embeddings = await self.embedder.embed_documents(texts)
+            for chunk, vec in zip(chunks, embeddings, strict=False):
+                chunk.embedding = vec
 
             count = await self.store.upsert_document(doc, chunks)
             elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
@@ -459,6 +464,9 @@ class RAGPipeline:
                     if maybe_usage is not None:
                         final_usage = maybe_usage
             except LLMError as exc:
+                if collected:
+                    yield ("error", {"error": f"LLM stream interrupted mid-response: {exc}"})
+                    return
                 if not self.settings.graceful_degradation:
                     raise
                 degraded = True
