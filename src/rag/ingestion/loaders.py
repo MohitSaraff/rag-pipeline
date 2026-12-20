@@ -90,7 +90,7 @@ def load_markdown(text: str, source: str, title: str | None = None) -> ParsedDoc
 def load_html(html: str, source: str, title: str | None = None) -> ParsedDocument:
     """Parse HTML, stripping boilerplate tags and splitting by heading sections."""
     soup = BeautifulSoup(html, "html.parser")
-    for tag in soup(["script", "style", "nav", "footer", "noscript", "svg"]):
+    for tag in soup(["script", "style", "nav", "footer", "noscript", "svg", "template"]):
         tag.decompose()
 
     detected_title = title
@@ -105,14 +105,24 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
     sections: list[DocumentSection] = []
     current_section = "Overview"
     buf: list[str] = []
+    inline_buf: list[str] = []
+
+    def flush_inline() -> None:
+        if inline_buf:
+            line = " ".join(inline_buf).strip()
+            if line:
+                buf.append(line)
+            inline_buf.clear()
 
     def flush() -> None:
+        flush_inline()
         body = _clean_text("\n".join(buf))
         if body:
             sections.append(DocumentSection(content=body, section=current_section, page=None))
         buf.clear()
 
     block_tags = {"p", "li", "pre", "blockquote", "tr"}
+    boundary_tags = {"div", "section", "article", "aside", "br", "hr"}
     handled_tags = block_tags | heading_tags
     for elem in root.descendants:
         if isinstance(elem, Comment):
@@ -122,7 +132,7 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
                 continue
             txt = " ".join(str(elem).split())
             if txt:
-                buf.append(txt)
+                inline_buf.append(txt)
             continue
 
         name = getattr(elem, "name", None)
@@ -135,9 +145,12 @@ def load_html(html: str, source: str, title: str | None = None) -> ParsedDocumen
             # Avoid duplicating nested block elements
             if any(p.name in block_tags for p in elem.parents):
                 continue
+            flush_inline()
             txt = elem.get_text(" ", strip=True)
             if txt:
                 buf.append(txt)
+        elif name in boundary_tags:
+            flush_inline()
 
     flush()
     if not sections:
